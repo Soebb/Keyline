@@ -147,14 +147,12 @@ public final class InputController {
             onSpace();
             return;
         }
+        if (composing.isEmpty()) insertRlmAtLineStart(host.connection(), text);
         if (isWordChar(text) && !password && host.suggestionsOn()) {
             InputConnection ic = host.connection();
             if (ic != null) {
                 syncComposing(ic);
-                if (composing.isEmpty()) {
-                    insertRlmAtLineStart(ic, text);
-                    ic.finishComposingText();
-                }
+                if (composing.isEmpty()) ic.finishComposingText();
                 ic.beginBatchEdit();
                 composing += text;
                 ic.setComposingText(composing, 1);
@@ -373,6 +371,7 @@ public final class InputController {
         if (text == null) return;
         commitWord(false);
         InputConnection ic = host.connection();
+        if (composing.isEmpty()) insertRlmAtLineStart(ic, text);
         if (ic != null) ic.commitText(text, 1);
         touch();
         lastWasSpace = text.endsWith(" ");
