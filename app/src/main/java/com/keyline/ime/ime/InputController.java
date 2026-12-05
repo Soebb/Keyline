@@ -211,7 +211,7 @@ public final class InputController {
 
             int lineStart = -1;
             for (int i = before.length() - 1; i >= 0; i--) {
-                if (before.charAt(i) == '\\n' || before.charAt(i) == '\\r') {
+                if (before.charAt(i) == '\n' || before.charAt(i) == '\r') {
                     lineStart = i;
                     break;
                 }
@@ -220,14 +220,14 @@ public final class InputController {
             boolean hasContent = false;
             for (int i = lineStart + 1; i < before.length(); i++) {
                 char ch = before.charAt(i);
-                if (ch == '\\u200F') return;
-                if (!Character.isWhitespace(ch) && ch != '\\u200E' && ch != '\\u2066'
-                        && ch != '\\u2067' && ch != '\\u2068' && ch != '\\u2069') {
+                if (ch == '\u200F') return;
+                if (!Character.isWhitespace(ch) && ch != '\u200E' && ch != '\u2066'
+                        && ch != '\u2067' && ch != '\u2068' && ch != '\u2069') {
                     hasContent = true;
                     break;
                 }
             }
-            if (!hasContent) ic.commitText("\\u200F", 1);
+            if (!hasContent) ic.commitText("\u200F", 1);
         } catch (RuntimeException ignored) {
             // Some editor implementations do not support surrounding-text queries.
         }
