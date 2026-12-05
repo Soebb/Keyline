@@ -1,0 +1,31 @@
+name: Build Auto RLM Debug APK
+
+on:
+  push:
+    branches: [auto-rlm-prefix]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyline-auto-rlm-debug
+          path: app/build/outputs/apk/debug/*.apk
