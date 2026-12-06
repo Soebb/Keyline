@@ -147,7 +147,11 @@ public final class InputController {
             onSpace();
             return;
         }
-        if (composing.isEmpty()) insertRlmAtLineStart(host.connection(), text);
+        int firstCodePoint = text.codePointAt(0);
+        if (isRightToLeft(firstCodePoint) && !composing.isEmpty()) {
+            commitWord(false, true);
+        }
+        insertRlmAtLineStart(host.connection(), text);
         if (isWordChar(text) && !password && host.suggestionsOn()) {
             InputConnection ic = host.connection();
             if (ic != null) {
@@ -195,14 +199,16 @@ public final class InputController {
     }
 
     /**
-     * Adds a Right-to-Left Mark before the first ASCII English letter on a line.
+     * Adds a Right-to-Left Mark at the beginning of a line only when an RTL
+     * character is typed after an ASCII English letter on that same line.
+     * Delaying insertion avoids changing the direction of purely Latin text.
      * The mark is committed separately so it never enters the composing word,
      * spell checker, or suggestion engine.
      */
     private void insertRlmAtLineStart(InputConnection ic, String text) {
         if (ic == null || text == null || text.isEmpty() || password || email || url) return;
         int first = text.codePointAt(0);
-        if (!isEnglishLetter(first)) return;
+        if (!isRightToLeft(first)) return;
 
         try {
             if (!TextUtils.isEmpty(ic.getSelectedText(0))) return;
@@ -217,17 +223,32 @@ public final class InputController {
                 }
             }
 
-            boolean hasContent = false;
-            for (int i = lineStart + 1; i < before.length(); i++) {
-                char ch = before.charAt(i);
-                if (ch == '\u200F') return;
-                if (!Character.isWhitespace(ch) && ch != '\u200E' && ch != '\u2066'
-                        && ch != '\u2067' && ch != '\u2068' && ch != '\u2069') {
-                    hasContent = true;
-                    break;
-                }
+            // If the query was truncated and no line break was found, the true
+            // beginning of this line is unknown, so do not insert at the wrong place.
+            if (lineStart < 0 && before.length() >= 512) return;
+
+            boolean hasEnglishLetter = false;
+            for (int i = lineStart + 1; i < before.length();) {
+                int cp = Character.codePointAt(before, i);
+                if (cp == 0x200F) return;
+                if (isEnglishLetter(cp)) hasEnglishLetter = true;
+                i += Character.charCount(cp);
             }
-            if (!hasContent) ic.commitText("\u200F", 1);
+            if (!hasEnglishLetter) return;
+
+            ExtractedTextRequest request = new ExtractedTextRequest();
+            request.token = 1;
+            request.hintMaxChars = 1024;
+            ExtractedText extracted = ic.getExtractedText(request, 0);
+            if (extracted == null || extracted.text == null) return;
+
+            int cursor = extracted.startOffset + extracted.selectionStart;
+            int charsFromLineStart = before.length() - (lineStart + 1);
+            int absoluteLineStart = cursor - charsFromLineStart;
+            ic.setSelection(absoluteLineStart, absoluteLineStart);
+            ic.commitText("\u200F", 1);
+            int newCursor = cursor + 1;
+            ic.setSelection(newCursor, newCursor);
         } catch (RuntimeException ignored) {
             // Some editor implementations do not support surrounding-text queries.
         }
@@ -236,6 +257,12 @@ public final class InputController {
     private static boolean isEnglishLetter(int codePoint) {
         return (codePoint >= 'A' && codePoint <= 'Z')
                 || (codePoint >= 'a' && codePoint <= 'z');
+    }
+
+    private static boolean isRightToLeft(int codePoint) {
+        byte directionality = Character.getDirectionality(codePoint);
+        return directionality == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                || directionality == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC;
     }
 
     private static boolean isSpacePunctuation(String t) {
