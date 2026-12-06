@@ -147,7 +147,11 @@ public final class InputController {
             onSpace();
             return;
         }
-        if (composing.isEmpty()) insertRlmAtLineStart(host.connection(), text);
+        int firstCodePoint = text.codePointAt(0);
+        if (isRightToLeft(firstCodePoint) && !composing.isEmpty()) {
+            commitWord(false, true);
+        }
+        insertRlmAtLineStart(host.connection(), text);
         if (isWordChar(text) && !password && host.suggestionsOn()) {
             InputConnection ic = host.connection();
             if (ic != null) {
