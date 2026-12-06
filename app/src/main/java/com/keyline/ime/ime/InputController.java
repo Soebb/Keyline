@@ -223,6 +223,10 @@ public final class InputController {
                 }
             }
 
+            // If the query was truncated and no line break was found, the true
+            // beginning of this line is unknown, so do not insert at the wrong place.
+            if (lineStart < 0 && before.length() >= 512) return;
+
             boolean hasEnglishLetter = false;
             for (int i = lineStart + 1; i < before.length();) {
                 int cp = Character.codePointAt(before, i);
@@ -230,7 +234,21 @@ public final class InputController {
                 if (isEnglishLetter(cp)) hasEnglishLetter = true;
                 i += Character.charCount(cp);
             }
-            if (hasEnglishLetter) ic.commitText("\u200F", 1);
+            if (!hasEnglishLetter) return;
+
+            ExtractedTextRequest request = new ExtractedTextRequest();
+            request.token = 1;
+            request.hintMaxChars = 1024;
+            ExtractedText extracted = ic.getExtractedText(request, 0);
+            if (extracted == null || extracted.text == null) return;
+
+            int cursor = extracted.startOffset + extracted.selectionStart;
+            int charsFromLineStart = before.length() - (lineStart + 1);
+            int absoluteLineStart = cursor - charsFromLineStart;
+            ic.setSelection(absoluteLineStart, absoluteLineStart);
+            ic.commitText("\u200F", 1);
+            int newCursor = cursor + 1;
+            ic.setSelection(newCursor, newCursor);
         } catch (RuntimeException ignored) {
             // Some editor implementations do not support surrounding-text queries.
         }
